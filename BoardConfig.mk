@@ -13,6 +13,9 @@ DEVICE_PATH := device/samsung/a22x
 # Minimal TWRP manifest compatibility
 ALLOW_MISSING_DEPENDENCIES := true
 
+#BUILD_BROKEN
+BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
+
 # Bootloader / board
 BOARD_VENDOR := samsung
 TARGET_SOC := MT6833
