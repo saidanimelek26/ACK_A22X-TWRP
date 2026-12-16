@@ -1,0 +1,165 @@
+name: Build TWRP 12.1 recovery (a22x / GKI 5.10)
+
+on:
+  workflow_dispatch:
+    inputs:
+      jobs:
+        description: "Parallel make jobs (4 recommended on a 16 GB runner)"
+        type: string
+        default: "4"
+  push:
+    branches: [main]
+    paths:
+      - "device/samsung/a22x/**"
+      - ".github/workflows/build-twrp.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: twrp-a22x-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  TWRP_MANIFEST: https://github.com/minimal-manifest-twrp/platform_manifest_twrp_aosp.git
+  TWRP_BRANCH: twrp-12.1
+  DEVICE: a22x
+  BUILD_JOBS: ${{ github.event.inputs.jobs || '4' }}
+
+jobs:
+  build:
+    name: TWRP 12.1 recoveryimage (twrp_a22x-eng)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    steps:
+      - name: Checkout TWRP device tree
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+
+      - name: Free disk space
+        run: |
+          set -e
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost /usr/local/.ghcup \
+            /opt/microsoft /usr/share/swift /var/lib/docker /var/lib/containerd \
+            /usr/local/lib/R /usr/share/R /usr/share/kotlin /opt/android* 2>/dev/null || true
+          sudo apt-get clean
+          df -h /
+
+      - name: Install build dependencies
+        run: |
+          set -e
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache curl flex g++-multilib gcc-multilib \
+            git gnupg gperf lib32z1-dev libncurses-dev libssl-dev libxml2 \
+            libxml2-utils lz4 libelf-dev lzop pngcrush rsync schedtool \
+            squashfs-tools xsltproc zip unzip zlib1g-dev python3 \
+            python-is-python3 dwarves device-tree-compiler openjdk-11-jdk-headless
+          git config --global user.name "github-actions"
+          git config --global user.email "github-actions@github.com"
+          git config --global color.ui false
+
+      - name: Install repo tool
+        run: |
+          set -e
+          mkdir -p "$HOME/bin"
+          curl -fsSL https://storage.googleapis.com/git-repo-downloads/repo -o "$HOME/bin/repo"
+          chmod +x "$HOME/bin/repo"
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+
+      - name: Sync TWRP 12.1 minimal manifest
+        working-directory: ${{ github.workspace }}
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/twrp-src"
+          mkdir -p "$SRC"
+          cd "$SRC"
+          repo init -u "$TWRP_MANIFEST" -b "$TWRP_BRANCH" --depth=1
+          repo sync -c -j"$BUILD_JOBS" --force-sync --no-clone-bundle --no-tags
+          df -h "$SRC"
+
+      - name: Install device tree into TWRP source
+        run: |
+          set -euo pipefail
+          SRC="$GITHUB_WORKSPACE/twrp-src"
+          mkdir -p "$SRC/device/samsung"
+          rm -rf "$SRC/device/samsung/a22x"
+          cp -a "$GITHUB_WORKSPACE/device/samsung/a22x" "$SRC/device/samsung/a22x"
+          chmod +x "$SRC/device/samsung/a22x/mkbootimg" \
+                   "$SRC/device/samsung/a22x/recovery/root/system/bin/multidisabler"
+          ls -l "$SRC/device/samsung/a22x/prebuilt"
+
+      - name: Build recoveryimage
+        working-directory: ${{ github.workspace }}/twrp-src
+        run: |
+          set -eo pipefail
+          set +u
+          source build/envsetup.sh
+          lunch twrp_a22x-eng
+          set -u
+          export ALLOW_MISSING_DEPENDENCIES=true
+          export CCACHE_DISABLE=1
+          mka recoveryimage -j"$BUILD_JOBS" 2>&1 | tee "$GITHUB_WORKSPACE/twrp-build.log"
+
+      - name: Verify recovery image header and package artifacts
+        run: |
+          set -euo pipefail
+          PRODUCT_OUT="$GITHUB_WORKSPACE/twrp-src/out/target/product/a22x"
+          IMG="$PRODUCT_OUT/recovery.img"
+          test -f "$IMG"
+          test -f "$PRODUCT_OUT/recovery.tar"
+          python3 - "$IMG" <<'PY'
+          import pathlib, struct, sys
+          p = pathlib.Path(sys.argv[1]); b = p.read_bytes()
+          (magic, ksize, kaddr, rsize, raddr, ssize, saddr, tags, page, hver, osver) = \
+              struct.unpack_from('<8sIIIIIIIIII', b, 0)
+          rec_size, rec_off, hsize, dtb_size, dtb_addr = struct.unpack_from('<IQIIQ', b, 1632)
+          assert magic == b'ANDROID!', magic
+          assert hver == 2, hver
+          assert page == 2048, page
+          assert (kaddr, raddr, saddr, tags, dtb_addr) == \
+                 (0x40080000, 0x51100000, 0, 0x47c80000, 0x47c80000), \
+                 (hex(kaddr), hex(raddr), hex(saddr), hex(tags), hex(dtb_addr))
+          assert b'SEANDROIDENFORCE' in b[-128:], 'missing SEANDROIDENFORCE trailer'
+          assert len(b) <= 0x2800000, f'image {len(b)} exceeds 40 MiB recovery partition'
+          print(f'header OK: v{hver} page={page} kernel=0x{kaddr:x} ramdisk=0x{raddr:x} '
+                f'dtb=0x{dtb_addr:x}; size={len(b)}')
+          PY
+          mkdir -p "$GITHUB_WORKSPACE/dist/twrp-a22x-gki"
+          cp "$IMG" "$PRODUCT_OUT/recovery.tar" "$GITHUB_WORKSPACE/twrp-build.log" \
+             "$GITHUB_WORKSPACE/dist/twrp-a22x-gki/"
+          (cd "$GITHUB_WORKSPACE/dist/twrp-a22x-gki" && \
+            sha256sum recovery.img recovery.tar > SHA256SUMS)
+          ls -lh "$GITHUB_WORKSPACE/dist/twrp-a22x-gki"
+
+      - name: Write job summary
+        if: always()
+        run: |
+          {
+            echo "## TWRP 12.1 (a22x) — GKI 5.10"
+            echo
+            echo "- Manifest: \`$TWRP_MANIFEST\` (\`$TWRP_BRANCH\`)"
+            echo "- Device: \`$DEVICE\` / SM-A226B"
+            echo "- Device tree commit: \`$GITHUB_SHA\`"
+            if [ -f dist/twrp-a22x-gki/SHA256SUMS ]; then
+              echo
+              echo "### SHA-256"
+              echo '```'
+              cat dist/twrp-a22x-gki/SHA256SUMS
+              echo '```'
+            fi
+            echo
+            echo "> This recovery uses the new GKI 5.10 kernel and UART console cmdline."
+            echo "> It is a build artifact for testing; flashing requires unlocked bootloader"
+            echo "> and ported MTK display/touch/storage/USB/charging vendor modules."
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload recovery artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: twrp-a22x-gki-${{ github.run_number }}
+          path: dist/twrp-a22x-gki/**
+          if-no-files-found: error
+          retention-days: 14
