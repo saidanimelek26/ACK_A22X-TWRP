@@ -10,8 +10,18 @@ on:
   push:
     branches: [main]
     paths:
-      - "**/device/samsung/a22x/**"
       - ".github/workflows/build-twrp.yml"
+      - "BoardConfig.mk"
+      - "bootimg.mk"
+      - "device.mk"
+      - "twrp_a22x.mk"
+      - "Android.mk"
+      - "AndroidProducts.mk"
+      - "mkbootimg"
+      - "prebuilt/**"
+      - "recovery/**"
+      - "device/samsung/a22x/**"
+      - "twrp/device/samsung/a22x/**"
 
 permissions:
   contents: read
@@ -85,22 +95,33 @@ jobs:
         run: |
           set -euo pipefail
           DEVICE_TREE=""
-          for d in \
-            "$GITHUB_WORKSPACE/device/samsung/a22x" \
-            "$GITHUB_WORKSPACE/twrp/device/samsung/a22x" \
-            "$GITHUB_WORKSPACE/device/samsung/a22x-gki"; do
-            if [ -f "$d/BoardConfig.mk" ]; then
-              DEVICE_TREE="$d"
-              break
-            fi
-          done
+          # Supported layouts:
+          #   1. repository root IS the device tree (BoardConfig.mk at root)
+          #   2. device/samsung/a22x
+          #   3. twrp/device/samsung/a22x (whole workspace pushed)
+          if [ -f "$GITHUB_WORKSPACE/BoardConfig.mk" ] && \
+             [ -f "$GITHUB_WORKSPACE/twrp_a22x.mk" ]; then
+            DEVICE_TREE="$GITHUB_WORKSPACE"
+            DEVICE_LAYOUT="root"
+          else
+            for d in \
+              "$GITHUB_WORKSPACE/device/samsung/a22x" \
+              "$GITHUB_WORKSPACE/twrp/device/samsung/a22x" \
+              "$GITHUB_WORKSPACE/device/samsung/a22x-gki"; do
+              if [ -f "$d/BoardConfig.mk" ]; then
+                DEVICE_TREE="$d"
+                break
+              fi
+            done
+            DEVICE_LAYOUT="nested"
+          fi
           if [ -z "$DEVICE_TREE" ]; then
             echo "::group::Repository files (BoardConfig.mk / Image.gz search)"
             find "$GITHUB_WORKSPACE" -maxdepth 7 -type f \
               \( -name 'BoardConfig.mk' -o -name 'Image.gz' -o -name 'twrp_a22x.mk' \) \
               -not -path '*/.git/*' -not -path '*/twrp-src/*' || true
             echo "::endgroup::"
-            echo "::error::Device tree device/samsung/a22x was not found in the checkout. Push the CONTENTS of the twrp repository (device/, .github/, scripts) or keep the tree at twrp/device/samsung/a22x if you pushed the whole workspace."
+            echo "::error::No a22x device tree found. Put BoardConfig.mk + twrp_a22x.mk at repo root, or under device/samsung/a22x/ or twrp/device/samsung/a22x/."
             exit 1
           fi
           for f in BoardConfig.mk twrp_a22x.mk prebuilt/Image.gz prebuilt/dtb.img \
@@ -111,20 +132,38 @@ jobs:
             fi
           done
           echo "device_tree=$DEVICE_TREE" >> "$GITHUB_OUTPUT"
-          echo "Found device tree: $DEVICE_TREE"
-          find "$DEVICE_TREE" -maxdepth 3 -type f -printf '%P %s bytes\n' | sort
+          echo "device_layout=$DEVICE_LAYOUT" >> "$GITHUB_OUTPUT"
+          echo "Found device tree ($DEVICE_LAYOUT layout): $DEVICE_TREE"
+          find "$DEVICE_TREE" -maxdepth 2 -type f -printf '%P %s bytes\n' | sort | head -40
 
       - name: Install device tree into TWRP source
         run: |
           set -euo pipefail
           SRC="$GITHUB_WORKSPACE/twrp-src"
           DEVICE_TREE="${{ steps.locate.outputs.device_tree }}"
+          DEVICE_LAYOUT="${{ steps.locate.outputs.device_layout }}"
+          DST="$SRC/device/samsung/a22x"
           mkdir -p "$SRC/device/samsung"
-          rm -rf "$SRC/device/samsung/a22x"
-          cp -a "$DEVICE_TREE" "$SRC/device/samsung/a22x"
-          chmod +x "$SRC/device/samsung/a22x/mkbootimg" \
-                   "$SRC/device/samsung/a22x/recovery/root/system/bin/multidisabler"
-          ls -l "$SRC/device/samsung/a22x/prebuilt"
+          rm -rf "$DST"
+          if [ "$DEVICE_LAYOUT" = "root" ]; then
+            # The repo root is the device tree; copy only device-tree entries
+            # (not .git, .github, other workflow/helper files).
+            mkdir -p "$DST"
+            for entry in Android.mk AndroidProducts.mk BoardConfig.mk \
+                         bootimg.mk device.mk twrp_a22x.mk system.prop \
+                         vendorsetup.sh mkbootimg prebuilt recovery; do
+              if [ -e "$DEVICE_TREE/$entry" ]; then
+                cp -a "$DEVICE_TREE/$entry" "$DST/"
+              fi
+            done
+            [ -f "$DEVICE_TREE/README.md" ] && cp -a "$DEVICE_TREE/README.md" "$DST/device-README.md"
+          else
+            cp -a "$DEVICE_TREE" "$DST"
+          fi
+          chmod +x "$DST/mkbootimg" "$DST/recovery/root/system/bin/multidisabler"
+          echo "Installed device tree files:"
+          find "$DST" -maxdepth 2 -type f -printf '%P %s bytes\n' | sort
+          ls -l "$DST/prebuilt"
 
       - name: Build recoveryimage
         working-directory: ${{ github.workspace }}/twrp-src
