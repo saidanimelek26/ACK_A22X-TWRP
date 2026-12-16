@@ -10,7 +10,7 @@ on:
   push:
     branches: [main]
     paths:
-      - "device/samsung/a22x/**"
+      - "**/device/samsung/a22x/**"
       - ".github/workflows/build-twrp.yml"
 
 permissions:
@@ -80,13 +80,48 @@ jobs:
           repo sync -c -j"$BUILD_JOBS" --force-sync --no-clone-bundle --no-tags
           df -h "$SRC"
 
+      - name: Locate and validate device tree
+        id: locate
+        run: |
+          set -euo pipefail
+          DEVICE_TREE=""
+          for d in \
+            "$GITHUB_WORKSPACE/device/samsung/a22x" \
+            "$GITHUB_WORKSPACE/twrp/device/samsung/a22x" \
+            "$GITHUB_WORKSPACE/device/samsung/a22x-gki"; do
+            if [ -f "$d/BoardConfig.mk" ]; then
+              DEVICE_TREE="$d"
+              break
+            fi
+          done
+          if [ -z "$DEVICE_TREE" ]; then
+            echo "::group::Repository files (BoardConfig.mk / Image.gz search)"
+            find "$GITHUB_WORKSPACE" -maxdepth 7 -type f \
+              \( -name 'BoardConfig.mk' -o -name 'Image.gz' -o -name 'twrp_a22x.mk' \) \
+              -not -path '*/.git/*' -not -path '*/twrp-src/*' || true
+            echo "::endgroup::"
+            echo "::error::Device tree device/samsung/a22x was not found in the checkout. Push the CONTENTS of the twrp repository (device/, .github/, scripts) or keep the tree at twrp/device/samsung/a22x if you pushed the whole workspace."
+            exit 1
+          fi
+          for f in BoardConfig.mk twrp_a22x.mk prebuilt/Image.gz prebuilt/dtb.img \
+                   prebuilt/dtbo.img prebuilt/vendor_modules/modules.load; do
+            if [ ! -s "$DEVICE_TREE/$f" ]; then
+              echo "::error::Missing or empty $DEVICE_TREE/$f. Commit the prebuilt files from prepare-twrp-prebuilts.sh (do not use Git LFS unless enabled for the repo)."
+              exit 1
+            fi
+          done
+          echo "device_tree=$DEVICE_TREE" >> "$GITHUB_OUTPUT"
+          echo "Found device tree: $DEVICE_TREE"
+          find "$DEVICE_TREE" -maxdepth 3 -type f -printf '%P %s bytes\n' | sort
+
       - name: Install device tree into TWRP source
         run: |
           set -euo pipefail
           SRC="$GITHUB_WORKSPACE/twrp-src"
+          DEVICE_TREE="${{ steps.locate.outputs.device_tree }}"
           mkdir -p "$SRC/device/samsung"
           rm -rf "$SRC/device/samsung/a22x"
-          cp -a "$GITHUB_WORKSPACE/device/samsung/a22x" "$SRC/device/samsung/a22x"
+          cp -a "$DEVICE_TREE" "$SRC/device/samsung/a22x"
           chmod +x "$SRC/device/samsung/a22x/mkbootimg" \
                    "$SRC/device/samsung/a22x/recovery/root/system/bin/multidisabler"
           ls -l "$SRC/device/samsung/a22x/prebuilt"
