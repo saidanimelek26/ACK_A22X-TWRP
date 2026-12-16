@@ -1,0 +1,20 @@
+# Recovery init additions for SM-A226B (a22x / MT6833)
+# Vendor modules are packaged at /lib/modules and loaded by the generated
+# import below (from ../gki/out/vendor-ramdisk in the GKI project).
+import /init.recovery.modules.rc
+
+on init
+    setprop sys.usb.configfs 1
+    setprop sys.usb.ffs.aio_compat 1
+
+on fs && property:ro.debuggable=0
+    # Distinguish USB CDP vs SDP; keep adbd available for TWRP.
+    start adbd
+
+on post-fs
+    # Expose eMMC boot partitions consistently for MTK tooling.
+    wait /dev/block/mmcblk0boot0 2
+    symlink /dev/block/mmcblk0boot0 /dev/block/platform/bootdevice/by-name/preloader_a
+    symlink /dev/block/mmcblk0boot1 /dev/block/platform/bootdevice/by-name/preloader_b
+    symlink /dev/block/mmcblk0boot0 /dev/block/by-name/preloader_a
+    symlink /dev/block/mmcblk0boot1 /dev/block/by-name/preloader_b
