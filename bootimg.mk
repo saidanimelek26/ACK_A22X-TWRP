@@ -2,6 +2,9 @@
 #
 # Custom Samsung A22x boot/recovery image rules.
 #
+# Samsung's bootloader expects the SEANDROIDENFORCE marker on custom images and
+# A22x uses a legacy header-v2 boot image with a DTBO-table-wrapped base DTB.
+# The GKI kernel Image.gz and vendor modules are prebuilt by the GKI project.
 #
 MKBOOTIMG := device/samsung/a22x/mkbootimg
 

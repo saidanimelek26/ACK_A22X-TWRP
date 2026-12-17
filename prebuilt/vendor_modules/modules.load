@@ -1,3 +1,9 @@
+mtk-pinctrl.ko
+mtk-clk.ko
+mtk-pmic-wrap.ko
+mt6359-mfd.ko
+mt6359-regulator.ko
+mtk-ufs.ko
 samsung-sec-class.ko
 samsung-vbus-notifier.ko
 samsung-cable-type-notifier.ko

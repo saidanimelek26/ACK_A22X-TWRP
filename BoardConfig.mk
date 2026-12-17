@@ -4,6 +4,12 @@
 # GKI variant: packages the ACK android13-5.10-lts GKI kernel from
 # ../gki/out and loads its vendor modules from the recovery ramdisk.
 #
+# Boot geometry is derived from the stock firmware
+# A226BXXSBDZC3 (A226BXXSBDZC3_261216581418) boot.img:
+#   header v2, page size 2048, kernel 0x40080000, ramdisk 0x51100000,
+#   tags 0x47c80000, dtb 0x47c80000, board name SRPTL28A011.
+# The same mkbootimg arguments reproduce the stock boot image byte-for-byte.
+#
 # Copyright (C) 2020 The Android Open Source Project
 # SPDX-License-Identifier: Apache-2.0
 #
@@ -13,7 +19,9 @@ DEVICE_PATH := device/samsung/a22x
 # Minimal TWRP manifest compatibility
 ALLOW_MISSING_DEPENDENCIES := true
 
-#BUILD_BROKEN
+# GKI vendor kernel modules (.ko) are ELF files staged into /lib/modules via
+# PRODUCT_COPY_FILES.  Android 12's build system rejects ELF files in
+# PRODUCT_COPY_FILES unless this legacy opt-out is set.
 BUILD_BROKEN_ELF_PREBUILT_PRODUCT_COPY_FILES := true
 
 # Bootloader / board
@@ -67,7 +75,10 @@ BOARD_RAMDISK_OFFSET := 0x11088000
 BOARD_KERNEL_SECOND_OFFSET := 0xffffffffbff88000
 BOARD_KERNEL_TAGS_OFFSET := 0x07c08000
 BOARD_DTB_OFFSET := 0x07c08000
-
+# Keep the stock MTK boot options and add full UART console logging for bring-up.
+# - UART0 = ttyS0 @ 921600 (8250_mtk, CONFIG_SERIAL_8250_MT6577 in the
+#   non-certified A22x GKI fragment); tty0 keeps the on-screen console.
+# - loglevel=8 prints all kernel levels, including debug during TWRP checks.
 BOARD_KERNEL_CMDLINE := bootopt=64S3,32N2,64N2 loop.max_part=7 console=tty0 console=ttyS0,921600n1 loglevel=8 androidboot.selinux=permissive
 
 BOARD_MKBOOTIMG_ARGS := --kernel_offset $(BOARD_KERNEL_OFFSET)

@@ -1,3 +1,9 @@
-kernel/drivers/samsung/samsung-cable-type-notifier.ko:
-kernel/drivers/samsung/samsung-sec-class.ko:
-kernel/drivers/samsung/samsung-vbus-notifier.ko:
+kernel/drivers/vendor/mtk-pmic-wrap.ko:
+kernel/drivers/vendor/samsung-cable-type-notifier.ko:
+kernel/drivers/vendor/mtk-clk.ko:
+kernel/drivers/vendor/samsung-sec-class.ko:
+kernel/drivers/vendor/mtk-ufs.ko:
+kernel/drivers/vendor/mt6359-mfd.ko:
+kernel/drivers/vendor/samsung-vbus-notifier.ko:
+kernel/drivers/vendor/mt6359-regulator.ko:
+kernel/drivers/vendor/mtk-pinctrl.ko:
