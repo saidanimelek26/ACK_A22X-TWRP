@@ -9,6 +9,7 @@ kernel/drivers/vendor/mtk-spi.ko:
 kernel/drivers/vendor/mtk-ufs.ko:
 kernel/drivers/vendor/mtk-i2c.ko:
 kernel/drivers/vendor/mt6359-mfd.ko:
+kernel/drivers/vendor/mt6359-pmic-keys.ko:
 kernel/drivers/vendor/a22x-lkfb-drm.ko:
 kernel/drivers/vendor/samsung-vbus-notifier.ko:
 kernel/drivers/vendor/touch-ili7807s.ko:

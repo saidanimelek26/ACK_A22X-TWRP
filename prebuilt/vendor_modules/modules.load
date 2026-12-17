@@ -4,6 +4,7 @@ mtk-clk.ko
 mtk-pmic-wrap.ko
 mt6359-mfd.ko
 mt6359-regulator.ko
+mt6359-pmic-keys.ko
 mtk-msdc.ko
 mtk-ufs.ko
 mtk-kpd.ko

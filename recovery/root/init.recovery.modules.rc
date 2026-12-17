@@ -5,6 +5,7 @@ on early-init
     insmod /lib/modules/mtk-pmic-wrap.ko
     insmod /lib/modules/mt6359-mfd.ko
     insmod /lib/modules/mt6359-regulator.ko
+    insmod /lib/modules/mt6359-pmic-keys.ko
     insmod /lib/modules/mtk-msdc.ko
     insmod /lib/modules/mtk-ufs.ko
     insmod /lib/modules/mtk-kpd.ko
