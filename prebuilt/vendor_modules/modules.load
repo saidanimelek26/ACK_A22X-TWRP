@@ -4,6 +4,12 @@ mtk-pmic-wrap.ko
 mt6359-mfd.ko
 mt6359-regulator.ko
 mtk-ufs.ko
+mtk-i2c.ko
+mtk-spi.ko
+touch-nt36672c.ko
+touch-ft8722.ko
+touch-ili7807s.ko
+touch-hx83112f.ko
 samsung-sec-class.ko
 samsung-vbus-notifier.ko
 samsung-cable-type-notifier.ko

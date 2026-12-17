@@ -7,6 +7,12 @@ on early-init
     insmod /lib/modules/mt6359-mfd.ko
     insmod /lib/modules/mt6359-regulator.ko
     insmod /lib/modules/mtk-ufs.ko
+    insmod /lib/modules/mtk-i2c.ko
+    insmod /lib/modules/mtk-spi.ko
+    insmod /lib/modules/touch-nt36672c.ko
+    insmod /lib/modules/touch-ft8722.ko
+    insmod /lib/modules/touch-ili7807s.ko
+    insmod /lib/modules/touch-hx83112f.ko
     insmod /lib/modules/samsung-sec-class.ko
     insmod /lib/modules/samsung-vbus-notifier.ko
     insmod /lib/modules/samsung-cable-type-notifier.ko
