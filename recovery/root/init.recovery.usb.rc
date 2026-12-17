@@ -1,7 +1,3 @@
-# USB configfs / ADB / MTP / fastbootd for TWRP.
-# The UDC name is filled from ro.boot.usbcontroller (or sys.usb.controller in
-# system.prop) once the GKI USB/Type-C vendor modules are ported.
-
 on property:ro.boot.usbcontroller=*
     setprop sys.usb.controller ${ro.boot.usbcontroller}
 

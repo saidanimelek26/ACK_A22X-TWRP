@@ -1,9 +1,12 @@
+a22x-lkfb-drm.ko
 mtk-pinctrl.ko
 mtk-clk.ko
 mtk-pmic-wrap.ko
 mt6359-mfd.ko
 mt6359-regulator.ko
+mtk-msdc.ko
 mtk-ufs.ko
+mtk-kpd.ko
 mtk-i2c.ko
 mtk-spi.ko
 touch-nt36672c.ko

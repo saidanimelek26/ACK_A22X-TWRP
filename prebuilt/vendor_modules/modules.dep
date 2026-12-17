@@ -3,10 +3,13 @@ kernel/drivers/vendor/touch-hx83112f.ko:
 kernel/drivers/vendor/samsung-cable-type-notifier.ko:
 kernel/drivers/vendor/mtk-clk.ko:
 kernel/drivers/vendor/samsung-sec-class.ko:
+kernel/drivers/vendor/mtk-msdc.ko:
+kernel/drivers/vendor/mtk-kpd.ko:
 kernel/drivers/vendor/mtk-spi.ko:
 kernel/drivers/vendor/mtk-ufs.ko:
 kernel/drivers/vendor/mtk-i2c.ko:
 kernel/drivers/vendor/mt6359-mfd.ko:
+kernel/drivers/vendor/a22x-lkfb-drm.ko:
 kernel/drivers/vendor/samsung-vbus-notifier.ko:
 kernel/drivers/vendor/touch-ili7807s.ko:
 kernel/drivers/vendor/mt6359-regulator.ko:
